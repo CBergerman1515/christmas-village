@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Christmas with Casey</title>
+<meta name="description" content="A little Christmas village to skate around in. Family only, so it asks for the password."><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website"><meta property="og:title" content="Christmas with Casey"><meta property="og:description" content="A little Christmas village to skate around in. Family only, so it asks for the password."><meta property="og:url" content="https://cbergerman1515.github.io/christmas-village/">
+<meta property="og:image" content="https://cbergerman1515.github.io/christmas-village/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A snowy lodge and a Christmas tree">
+<meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Christmas with Casey"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#10264f">
+<style id="lockcss">
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#10264f;color:#fff4dd;font:600 17px/1.4 Nunito,ui-rounded,system-ui,sans-serif}
+#lock{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:linear-gradient(#10264fb0,#10264fd8),url(card.jpg) center/cover;overflow:auto}
+#lock form{width:min(380px,100%);display:grid;gap:14px;text-align:center}#lock h1{font:700 38px/1.1 Georgia,serif}
+#lock label{font-size:17px}#lock input,#lock button{width:100%;min-height:52px;border-radius:26px;border:0;font:inherit;font-size:18px;padding:0 22px;text-align:center}
+#lock input{background:#fff4dd;color:#13233f}#lock button{background:#b3212c;color:#fff;cursor:pointer}#lock :focus-visible{outline:3px solid #ffd98a;outline-offset:3px}#lock button:disabled{opacity:.75}
+#lock p{min-height:48px;font-size:16px}
+</style></head><body>
+<div id="lock"><form id="lf" hidden><h1>Christmas with Casey</h1><label for="lp">Type the family password</label>
+<input id="lp" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button id="lb">Open</button><p id="lm" role="status"></p></form></div>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module">
+const $ = s => document.querySelector(s), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), KEEP = 'village-key', web = window.fetch.bind(window), te = new TextEncoder()
+const tidy = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const read = () => { try { return localStorage.getItem(KEEP) } catch { return null } }, keep = v => { try { v ? localStorage.setItem(KEEP, v) : localStorage.removeItem(KEEP) } catch { } }
+const bits = async w => new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: raw('ju3XPfWpBlDNQjuHI7QHog=='), iterations: 600000 }, await crypto.subtle.importKey('raw', te.encode(w), 'PBKDF2', false, ['deriveBits']), 256))
+let first // the encrypted start file, fetched once
+const get = async n => { const r = await web('d/' + n); if (!r.ok) throw Object.assign(new Error('d/' + n + ' ' + r.status), { net: 1 }); return new Uint8Array(await r.arrayBuffer()) }
+const plain = async (k, n, b) => { const z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: te.encode(n) }, k, b.subarray(12)); return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))) }
+async function enter(b) {
+  const k = await crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['decrypt'])
+  try { first ||= await get('start') } catch (e) { e.net = 1; throw e }
+  const s = await (await plain(k, 'start', first)).json(); keep(btoa(String.fromCharCode(...b)))
+  window.fetch = async (u, o) => { const n = s.files[String(u)]; return n ? plain(k, n, await get(n)) : web(u, o) }
+  const P = window.PICS = {}; for (const f in s.pics) P[f] = URL.createObjectURL(new Blob([raw(s.pics[f].split(',')[1])], { type: 'image/jpeg' }))
+  let h = s.html; for (const f in P) h = h.replaceAll(f, P[f]); const d = new DOMParser().parseFromString(h, 'text/html')
+  $('#lockcss').remove(); document.head.append(...d.head.querySelectorAll('style,link[rel=stylesheet],link[rel=preconnect]')); for (const a of d.body.attributes) document.body.setAttribute(a.name, a.value); document.body.replaceChildren(...d.body.childNodes)
+  const j = document.createElement('script'); j.type = 'module'; j.src = URL.createObjectURL(new Blob([s.js], { type: 'text/javascript' })); document.body.append(j)
+}
+const ask = m => { $('#lf').hidden = false; $('#lb').disabled = false; $('#lb').textContent = 'Open'; $('#lm').textContent = m || '' }
+const say = e => e.net || !navigator.onLine ? 'No connection. Check the internet and try again.' : e.name === 'OperationError' ? 'That is not the password. Check the text from the family.' : 'Something went wrong. Reload the page.'
+const word = async w => { try { await enter(await bits(w)) } catch (e) { console.warn(e.name); ask(say(e)) } }
+$('#lf').onsubmit = e => { e.preventDefault(); const w = tidy($('#lp').value); if (!w) return $('#lp').focus(); $('#lb').disabled = true; $('#lb').textContent = 'Opening...'; $('#lm').textContent = ''; word(w) }
+// the family link carries the password after the #, which never leaves the device; a device that opened it once remembers
+const h = tidy(decodeURIComponent(location.hash.slice(1))), k = read()
+if (!crypto.subtle || !window.DecompressionStream) ask('This device is too old for the game. Try a newer phone, iPad or computer.')
+else if (h.length > 13) word(h); else if (k) enter(raw(k)).catch(e => { if (!e.net) keep(null); ask(e.net ? say(e) : '') }); else ask()
+</script></body></html>
